@@ -44,6 +44,17 @@ jobs:
             rust_features: flutter,hwcodec
 
     steps:
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -139,6 +150,7 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
+          df -h "${GITHUB_WORKSPACE}" "${HOME}"
           cargo install cargo-ndk --version "${CARGO_NDK_VERSION}" --locked
           cargo ndk \
             --platform 21 \
