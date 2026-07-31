@@ -33,6 +33,7 @@ if (flutterVersionName == null) {
 }
 
 def applicationIdOverride = System.getenv('ANDROID_APPLICATION_ID')?.trim()
+def applicationNameOverride = System.getenv('ANDROID_APPLICATION_NAME')?.trim()
 
 // Add rustls-platform-verifier Android support
 String findRustlsPlatformVerifierMavenDir() {
@@ -100,6 +101,7 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId(applicationIdOverride ?: "com.carriez.flutter_hbb")
+        manifestPlaceholders = [applicationName: applicationNameOverride ?: "RustDesk"]
         minSdkVersion 22
         targetSdkVersion 33
         versionCode flutterVersionCode.toInteger()

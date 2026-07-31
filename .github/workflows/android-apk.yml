@@ -8,6 +8,11 @@ on:
         required: false
         type: string
         default: ''
+      application_name:
+        description: 'Optional launcher application name, for example My RustDesk'
+        required: false
+        type: string
+        default: ''
   push:
     branches:
       - master
@@ -103,9 +108,14 @@ jobs:
       - name: Validate application ID
         env:
           ANDROID_APPLICATION_ID: ${{ inputs.application_id }}
+          ANDROID_APPLICATION_NAME: ${{ inputs.application_name }}
         run: |
-          if [ -z "${ANDROID_APPLICATION_ID}" ]; then
+          if [ -z "${ANDROID_APPLICATION_ID}" ] && [ -z "${ANDROID_APPLICATION_NAME}" ]; then
             exit 0
+          fi
+          if [ -z "${ANDROID_APPLICATION_ID}" ] || [ -z "${ANDROID_APPLICATION_NAME}" ]; then
+            echo "必须同时设置包名、应用名" >&2
+            exit 1
           fi
           if ! [[ "${ANDROID_APPLICATION_ID}" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]]; then
             echo "Invalid Android application ID: ${ANDROID_APPLICATION_ID}" >&2
@@ -215,6 +225,7 @@ jobs:
         env:
           JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
           ANDROID_APPLICATION_ID: ${{ inputs.application_id }}
+          ANDROID_APPLICATION_NAME: ${{ inputs.application_name }}
         run: |
           sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" android/gradle.properties
           flutter build apk \
@@ -222,9 +233,20 @@ jobs:
             --target-platform "${{ matrix.flutter_target }}" \
             --split-per-abi
 
+      - name: Name APK
+        id: apk
+        env:
+          ANDROID_APPLICATION_ID: ${{ inputs.application_id }}
+          APK_SOURCE: flutter/build/app/outputs/flutter-apk/app-${{ matrix.abi }}-release.apk
+        run: |
+          APPLICATION_ID="${ANDROID_APPLICATION_ID:-com.carriez.flutter_hbb}"
+          APK_PATH="flutter/build/app/outputs/flutter-apk/${APPLICATION_ID}-${{ matrix.abi }}.apk"
+          mv "${APK_SOURCE}" "${APK_PATH}"
+          echo "apk_path=${APK_PATH}" >> "${GITHUB_OUTPUT}"
+
       - name: Verify APK signature
         env:
-          APK_PATH: flutter/build/app/outputs/flutter-apk/app-${{ matrix.abi }}-release.apk
+          APK_PATH: ${{ steps.apk.outputs.apk_path }}
         run: |
           APKSIGNER="$(find "${ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "${APKSIGNER}"
@@ -232,7 +254,7 @@ jobs:
 
       - name: Verify APK package name
         env:
-          APK_PATH: flutter/build/app/outputs/flutter-apk/app-${{ matrix.abi }}-release.apk
+          APK_PATH: ${{ steps.apk.outputs.apk_path }}
           ANDROID_APPLICATION_ID: ${{ inputs.application_id }}
         run: |
           EXPECTED_APPLICATION_ID="${ANDROID_APPLICATION_ID:-com.carriez.flutter_hbb}"
@@ -240,9 +262,19 @@ jobs:
           test -n "${AAPT}"
           "${AAPT}" dump badging "${APK_PATH}" | grep -Fq "package: name='${EXPECTED_APPLICATION_ID}'"
 
+      - name: Verify APK application name
+        env:
+          APK_PATH: ${{ steps.apk.outputs.apk_path }}
+          ANDROID_APPLICATION_NAME: ${{ inputs.application_name }}
+        run: |
+          EXPECTED_APPLICATION_NAME="${ANDROID_APPLICATION_NAME:-RustDesk}"
+          AAPT="$(find "${ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "${AAPT}"
+          "${AAPT}" dump badging "${APK_PATH}" | grep -Fq "application-label:'${EXPECTED_APPLICATION_NAME}'"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: rustdesk-${{ matrix.abi }}-release
-          path: flutter/build/app/outputs/flutter-apk/app-${{ matrix.abi }}-release.apk
+          path: ${{ steps.apk.outputs.apk_path }}
           if-no-files-found: error
