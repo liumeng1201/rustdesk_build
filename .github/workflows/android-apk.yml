@@ -13,6 +13,14 @@ on:
         required: false
         type: string
         default: ''
+      architecture:
+        description: 'Android ABI to build'
+        required: true
+        type: choice
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+        default: arm64-v8a
   push:
     branches:
       - master
@@ -36,23 +44,36 @@ env:
   VCPKG_COMMIT_ID: '120deac3062162151622ca4860575a33844ba10b'
 
 jobs:
+  select_architecture:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Select Android architecture
+        id: select
+        env:
+          ARCHITECTURE: ${{ inputs.architecture || 'arm64-v8a' }}
+        run: |
+          case "${ARCHITECTURE}" in
+            arm64-v8a)
+              echo 'matrix={"include":[{"abi":"arm64-v8a","target":"aarch64-linux-android","flutter_target":"android-arm64","ndk_target":"aarch64-linux-android","rust_features":"flutter,hwcodec"}]}' >> "${GITHUB_OUTPUT}"
+              ;;
+            armeabi-v7a)
+              echo 'matrix={"include":[{"abi":"armeabi-v7a","target":"armv7-linux-androideabi","flutter_target":"android-arm","ndk_target":"arm-linux-androideabi","rust_features":"flutter,hwcodec"}]}' >> "${GITHUB_OUTPUT}"
+              ;;
+            *)
+              echo "Unsupported architecture: ${ARCHITECTURE}" >&2
+              exit 1
+              ;;
+          esac
+
   build:
+    needs: select_architecture
     name: Build ${{ matrix.abi }} APK
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - abi: arm64-v8a
-            target: aarch64-linux-android
-            flutter_target: android-arm64
-            ndk_target: aarch64-linux-android
-            rust_features: flutter,hwcodec
-          - abi: armeabi-v7a
-            target: armv7-linux-androideabi
-            flutter_target: android-arm
-            ndk_target: arm-linux-androideabi
-            rust_features: flutter,hwcodec
+      matrix: ${{ fromJSON(needs.select_architecture.outputs.matrix) }}
 
     steps:
       - name: Free Disk Space (Ubuntu)
