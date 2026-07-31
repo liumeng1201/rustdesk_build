@@ -122,7 +122,15 @@ jobs:
       - name: Patch Flutter
         run: |
           cd "$(dirname "$(dirname "$(which flutter)")")"
-          git apply "${GITHUB_WORKSPACE}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          PATCH_FILE="${GITHUB_WORKSPACE}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          if git apply --check "${PATCH_FILE}"; then
+            git apply "${PATCH_FILE}"
+          elif git apply --reverse --check "${PATCH_FILE}"; then
+            echo "Flutter patch is already applied."
+          else
+            echo "Flutter SDK is incompatible with ${PATCH_FILE}." >&2
+            exit 1
+          fi
 
       - name: Setup Android NDK
         id: setup-ndk
