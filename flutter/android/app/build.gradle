@@ -32,6 +32,8 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+def applicationIdOverride = System.getenv('ANDROID_APPLICATION_ID')?.trim()
+
 // Add rustls-platform-verifier Android support
 String findRustlsPlatformVerifierMavenDir() {
     def dependencyText = providers.exec {
@@ -97,7 +99,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId "com.carriez.flutter_hbb"
+        applicationId(applicationIdOverride ?: "com.carriez.flutter_hbb")
         minSdkVersion 22
         targetSdkVersion 33
         versionCode flutterVersionCode.toInteger()
